@@ -22,7 +22,7 @@ assert (rows.status=='FINISHED').all()
 parents=rows[rows['tags.phase']=='tuning']
 assert parents['tags.mlflow.parentRunId'].notna().all()
 assert parents.groupby('tags.mlflow.parentRunId').size().eq(30).all()
-fitted=rows[rows['tags.phase']!='tuning_parent']
+fitted=rows[rows['tags.phase'].isin(['baseline','candidato','ablation','tuning','final'])]
 for _,row in fitted.iterrows():
     model_path=Path(mlflow.artifacts.download_artifacts(run_id=row.run_id,artifact_path='pipeline/MLmodel'))
     text=model_path.read_text(encoding='utf-8')

@@ -19,6 +19,11 @@ def run():
     train,_,meta=split();provider=os.getenv('LLM_PROVIDER','openai');model=os.getenv('LLM_MODEL','')
     key=os.getenv('OPENAI_API_KEY' if provider=='openai' else 'ANTHROPIC_API_KEY','')
     if not key or not model:
+        evidence = DOCS/'llm.json'
+        if evidence.exists():
+            saved = json.loads(evidence.read_text(encoding='utf-8'))
+            if saved.get('status') == 'executed' and saved.get('dataset_sha256') == meta['dataset_sha256']:
+                return saved
         result={'status':'not_executed','reason':'Se requiere API key privada y LLM_MODEL explícito; no hay respuestas ni métricas inventadas.',
                 'provider':provider,'protocol':'3 folds de entrenamiento; 20 filas por fold; ejemplos solo de su train; holdout nunca enviado',
                 'prompt_template':PROMPT,'scope':'La clasificación numérica sí admite prompting; esta comparación sigue pendiente.'}
@@ -56,7 +61,7 @@ def run():
         metrics=evaluate(frame.y,frame.probability) if frame.y.nunique()==2 else {}
         mlflow.log_metrics({**metrics,'elapsed_seconds':time.perf_counter()-start});mlflow.log_dict({'prompt':PROMPT},'prompt.json')
         mlflow.log_artifact(str(DOCS/'llm_predictions.csv'))
-        result={'status':'executed','model':model,'rows':len(frame),'metrics':metrics,
+        result={'status':'executed','model':model,'rows':len(frame),'metrics':metrics, 'dataset_sha256':meta['dataset_sha256'],
                 'warning':'60 filas de CV; incertidumbre alta y presupuesto distinto. No participa del ranking de 5 familias.'}
         dump(DOCS/'llm.json',result);return result
 

@@ -34,3 +34,17 @@ def test_obt_rejects_duplicate_grain():
     import pytest
     x=frame();x['reading_id']=[1,1,2,3];x['machine_failure']=[0,1,0,1]
     with pytest.raises(ValueError,match='Grano'):validate(x)
+
+
+def test_prompting_replay_preserves_saved_evidence(monkeypatch, tmp_path):
+    import json
+    from src import llm
+    meta = {'dataset_sha256': 'verified-snapshot'}
+    evidence = {'status': 'executed', 'dataset_sha256': meta['dataset_sha256'], 'rows': 60}
+    output = tmp_path/'llm.json'
+    output.write_text(json.dumps(evidence), encoding='utf-8')
+    monkeypatch.setattr(llm, 'DOCS', tmp_path)
+    monkeypatch.setattr(llm, 'split', lambda: (None, None, meta))
+    monkeypatch.delenv('LLM_MODEL', raising=False)
+    assert llm.run() == evidence
+    assert json.loads(output.read_text(encoding='utf-8')) == evidence

@@ -60,7 +60,7 @@ def table(headers,data,widths):
 f=lambda n: f'{n:.4f}'
 champ,chall=selection['models']
 story.append(Paragraph('Experimentación de falla actual con AI4I',styles['Title']))
-p('PSet 3 | Felipe Ron Andrade | 20 de noviembre de 2026')
+p('PSet 3 | Felipe Ron Andrade | 24 de noviembre de 2026')
 h('1 Evidencia y exploración')
 p(f'La selección por CV favorece <b>{champ["name"]}</b>, registrado como champion. Su AP de CV es {f(champ["cv_ap_mean"])} +/- {f(champ["cv_ap_std"])} y su AP de prueba es {f(champ["test"]["ap"])}. La diferencia de CV frente al segundo {"supera" if selection["difference_exceeds_fold_std"] else "no supera"} la variación entre folds; se reporta esa incertidumbre sin convertir el ranking en superioridad concluyente.')
 p(('La corrida incluida reconstruye el contrato OBT del PSet 2 desde UCI oficial. No es una consulta Snowflake. La lectura directa de PSET2.OBT.OBT_READINGS está implementada para repetir el protocolo en la cuenta del autor; esta sesión no utiliza su llave privada. ' if meta['source']=='uci_replay' else 'La corrida usa una exportación autenticada de '+meta['table']+'; Query id y fecha técnica están en dataset.json. ')+'Se detecta falla actual en datos sintéticos, sin atribuirles historia por máquina ni RUL.')
@@ -114,6 +114,11 @@ table(['Familia','Default','Tuned','Delta','Std tuned','Supera std'],comparison,
 img('tuning.png',480,180)
 p('Una mejora menor que la dispersión entre folds no se interpreta como ganancia demostrada. La mejor configuración puede ser optimista porque búsqueda y ranking reutilizan CV; no se afirma CV anidada.')
 llm=read('llm.json') if (DOCS/'llm.json').exists() else {'status':'not_executed'}
+h('Modelo fundacional tabular')
+if (DOCS/'tabpfn.json').exists():
+    foundation=read('tabpfn.json')
+    p('TabPFN v1 obtuvo AP de CV '+f(foundation['metrics']['cv_ap_mean'])+
+      ' con 768 lecturas de contexto por fold. Su protocolo suplementario y el detalle por fold constan en el anexo F.')
 h('ChatGPT o Claude')
 p('Estado de la prueba LLM: <b>'+llm['status']+'</b>. El problema numérico sí admite prompting. Se implementó un adaptador para ambos proveedores, con prompt versionado, ejemplos solo del train del fold, respuesta JSON y 60 lecturas de validación interna; nunca se envía holdout. '+('Sin API key y modelo autorizados no se ejecutó la llamada y no hay una métrica LLM atribuida. Esta parte de la guía permanece pendiente.' if llm['status']!='executed' else 'Modelo utilizado: '+llm['model']+'. AP '+f(llm['metrics']['ap'])+' en '+str(llm['rows'])+' consultas. El anexo C documenta los tres chats ciegos y sus respuestas.')+' Su presupuesto distinto exige comparación cautelosa.')
 
@@ -210,6 +215,46 @@ p('Las distribuciones se describen exclusivamente con el conjunto de entrenamien
 img('distribuciones.png',470,250)
 img('target.png',330,155)
 p('La tabla de descriptivos, los límites de detección de atípicos y la matriz de Spearman se incluyen en los CSV de docs. Los notebooks conservan las salidas y el CSV de corridas identifica cada evaluación.')
+
+page('Anexo F Respuesta a la retroalimentación')
+if (DOCS/'eda_falla_por_tipo.csv').exists():
+    p('La EDA usa las 8.000 lecturas de entrenamiento del snapshot de Snowflake. Los intervalos de Wilson al 95 % muestran la incertidumbre por tipo. El CSV de cuantiles compara P10, mediana y P90 por clase para cada variable numérica.')
+    groups=pd.read_csv(DOCS/'eda_falla_por_tipo.csv')
+    table(['Tipo','Lecturas','Fallas','Tasa','IC Wilson 95 %'],
+          [[r.product_type,r.rows,r.failures,f'{r.rate:.2%}',f'{r.wilson_low:.2%} a {r.wilson_high:.2%}']
+           for r in groups.itertuples()],[70,75,75,80,180])
+    validation=read('contrato_inferencia.json')
+    p('El contrato comprueba tipos, unidades, valores finitos y rangos por dominio en train. Se alteraron etiquetas, subtipos e identificadores sin cambiar las features. Las derivadas coinciden con las fórmulas físicas y la transformación de una lectura coincide con su resultado por lote.')
+    table(['Entrada','Unidad o categorías','Faltantes','Inválidos'],
+          [[r['feature'],r['unit'],r['missing'],r['invalid']] for r in validation['inputs']],
+          [170,145,80,85])
+if (DOCS/'tabpfn.json').exists():
+    fm=read('tabpfn.json')
+    p('TabPFN v1 aplica un transformer preentrenado a un contexto estratificado de 768 lecturas de train por fold. Usa los tres folds de validación completos, con el preprocesamiento ajustado solo al contexto. El protocolo suplementario usa menos datos de ajuste y conserva la selección original.')
+    table(['Fold','Contexto','Validación','AP','Inferencia s'],
+          [[r['fold'],r['context'],r['validation'],f(r['ap']),f'{r["inference_seconds"]:.1f}']
+           for r in fm['folds']],[65,95,100,100,120])
+    p(f'AP media {f(fm["metrics"]["cv_ap_mean"])} con desviación muestral {f(fm["metrics"]["cv_ap_std"])}. Run ID {fm["run_id"]}. El checkpoint, su hash y las predicciones por lectura están en tabpfn.json y tabpfn_predictions.csv.')
+
+page('Anexo G Inventario visual de MLflow')
+runs=pd.read_csv(DOCS/'corridas.csv')
+counts=runs.groupby(['tags.phase','status'],dropna=False).size().reset_index(name='corridas')
+table(['Fase','Estado','Corridas'],
+      [[row.iloc[0],row.iloc[1],row.iloc[2]] for _,row in counts.iterrows()],[220,155,105])
+fig,ax=plt.subplots(figsize=(8,3))
+phases=runs[runs.status=='FINISHED'].groupby('tags.phase').size().sort_values()
+ax.barh(phases.index,phases.values,color='#245C79')
+ax.bar_label(ax.containers[0],padding=4)
+ax.set_xlim(0,max(phases.values)*1.12)
+ax.set_xlabel('Corridas finalizadas')
+fig.tight_layout()
+fig.savefig(figures/'inventario_mlflow.png',dpi=180)
+plt.close(fig)
+img('inventario_mlflow.png',440,140)
+comparison_shot=DOCS/'evidencias/mlflow_candidatos_snowflake.jpg'
+if comparison_shot.exists():
+    story.append(Image(str(comparison_shot),width=480,height=270))
+p('Fuente: exportación del experimento ai4i-mantenimiento mediante mlflow.search_runs. La captura muestra las cinco familias clásicas en la interfaz de MLflow. El anexo A muestra a los finalistas. Los anexos C y F muestran el run ID y la evidencia de los dos ensayos suplementarios.')
 
 def footer(canvas,doc):
     canvas.setFont('Helvetica',8);canvas.drawRightString(552,23,f'Felipe Ron Andrade | PSet 3 | {doc.page}')

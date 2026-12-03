@@ -102,3 +102,15 @@ En la interfaz de MLflow, abre el experimento `ai4i-mantenimiento` para inspecci
 Los prompts enviados, las respuestas JSON y las etiquetas de corrección están en `docs/llm/`. Se usaron tres chats independientes, cada uno con seis ejemplos del entrenamiento de su fold y veinte consultas del segmento de validación del mismo fold. Las etiquetas de consulta se incorporan solo al calcular las métricas. El conjunto de prueba queda fuera del protocolo.
 
 El script `scripts/prepare_chatgpt.py` prepara la muestra. `scripts/evaluate_chatgpt.py` valida las respuestas conservadas, calcula métricas, crea una corrida en MLflow y actualiza `docs/corridas.csv`. La interfaz web utilizada no mostró la versión interna del modelo.
+
+## Respuesta a la retroalimentación
+
+La EDA ampliada usa el snapshot de la OBT de Snowflake. `docs/eda_falla_por_tipo.csv` reúne prevalencias e intervalos de Wilson al 95 %, y `docs/eda_cuantiles_por_clase.csv` resume cuantiles por clase. `docs/contrato_inferencia.json` documenta el contrato de las seis entradas y las pruebas de invariancia. La reconsulta y el hash están en `docs/evidencias/snowflake_reconsulta.json`.
+
+La prueba fundacional se ejecuta en un contenedor temporal, con PyTorch en CPU y TabPFN v1. Con el snapshot conservado y MLflow levantado:
+
+```powershell
+docker compose run --rm runner sh -c "python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu && python -m pip install --no-deps tabpfn==0.1.11 && python scripts/evaluate_tabpfn.py"
+```
+
+TabPFN usa los mismos tres folds de validación y un contexto estratificado de 768 filas por fold para limitar el cómputo. Conserva sus pesos preentrenados y verifica el SHA-256 del checkpoint. Consulta `docs/tabpfn.json` y `docs/tabpfn_predictions.csv`. La prueba suplementaria y la de ChatGPT usan protocolos distintos del ranking que produjo el modelo registrado.

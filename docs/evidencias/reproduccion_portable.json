@@ -1,9 +1,8 @@
 {
-  "date": "2026-11-20",
-  "archive_sha256": "05eae53e282428039baf311fdd8050519e25a644e147aceafac42248d6487859",
-  "environment": "Windows 11 / Docker Desktop / Linux x86_64 / Python 3.12.16 / MLflow 2.22.0",
-  "build_without_cache": true,
-  "execution": "mlflow aislado y restaurado en otra carpeta, sin credenciales",
+  "date": "2026-11-24",
+  "archive_sha256": "f6a3f50bee532605fbf1e1cf424c754fb1a53db2b0f99486fc13707a88a3ca0a",
+  "environment": "Windows / Docker Desktop / Linux x86_64 / Python 3.12.16 / MLflow 2.22.0",
+  "execution": "contenedor nuevo sin red externa ni credenciales",
   "verification": {
     "registry_uri": "models:/ai4i-mantenimiento-modelo@champion",
     "reproduced": true,
@@ -24,7 +23,10 @@
       "champion": "1",
       "challenger": "2"
     },
+    "runs": 105,
+    "llm_run_id": "006d039ede6d4ba0994c72dda6e38817",
+    "foundation_run_id": "747d91c2bc98479299cb1a321d14dfe6",
     "runtime": "Linux x86_64 / Python 3.12.16 / MLflow 2.22.0"
   },
-  "tests": "4 passed in 30.50s"
+  "tests": "5 passed, 2 warnings in 1.65s"
 }
